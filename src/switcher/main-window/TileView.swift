@@ -402,20 +402,27 @@ class TileView: FlippedView {
         }
         if Preferences.showTitles == .appNameAndWindowTitle {
             let appName = window_?.application.localizedName ?? ""
-            let windowTitle = window_?.title ?? ""
+            let windowTitle = displayedWindowTitle() ?? ""
             let offset = (appName.isEmpty || appName == windowTitle) ? 0 : (appName + " - ").count
             for result in window_?.swAppResults ?? [] {
                 spanRanges.append(NSRange(location: result.span.lowerBound, length: result.span.count))
             }
-            for result in window_?.swTitleResults ?? [] {
-                spanRanges.append(NSRange(location: offset + result.span.lowerBound, length: result.span.count))
-            }
+            appendMappedTitleSpans(into: &spanRanges, offset: offset)
             return spanRanges
         }
-        for result in window_?.swTitleResults ?? [] {
-            spanRanges.append(NSRange(location: result.span.lowerBound, length: result.span.count))
-        }
+        appendMappedTitleSpans(into: &spanRanges, offset: 0)
         return spanRanges
+    }
+
+    private func appendMappedTitleSpans(into spanRanges: inout [NSRange], offset: Int) {
+        let rawTitle = window_?.title ?? ""
+        let bundleId = window_?.application.bundleIdentifier
+        for result in window_?.swTitleResults ?? [] {
+            for index in result.span {
+                let display = WindowTitleDisplay.displayIndex(index, title: rawTitle, bundleIdentifier: bundleId)
+                spanRanges.append(NSRange(location: offset + display, length: 1))
+            }
+        }
     }
 
     private func highlightedIndexes(_ ranges: [NSRange], _ titleLength: Int) -> Set<Int> {
@@ -597,7 +604,7 @@ class TileView: FlippedView {
 
     private func getAppOrAndWindowTitle() -> String {
         let appName = window_?.application.localizedName
-        let windowTitle = window_?.title
+        let windowTitle = displayedWindowTitle()
         if Preferences.showTitles == .appName {
             return appName ?? ""
         } else if Preferences.showTitles == .appNameAndWindowTitle {
@@ -607,6 +614,11 @@ class TileView: FlippedView {
             return [appName, windowTitle].compactMap { $0 }.joined(separator: " - ")
         }
         return windowTitle ?? ""
+    }
+
+    private func displayedWindowTitle() -> String? {
+        guard let window_ else { return nil }
+        return WindowTitleDisplay.displayTitle(window_.title, bundleIdentifier: window_.application.bundleIdentifier)
     }
 
     private func setFrameWidthHeight(_ newHeight: CGFloat) {
